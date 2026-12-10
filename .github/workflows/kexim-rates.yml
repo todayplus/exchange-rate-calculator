@@ -1,0 +1,43 @@
+name: 수출입은행 환율 수집
+
+on:
+  schedule:
+    - cron: "25 2 * * 1-5"   # 평일 11:25 (한국 시간)
+    - cron: "25 6 * * 1-5"   # 평일 15:25 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kexim-rates
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 환율 받기
+        env:
+          KEXIM_API_KEY: ${{ secrets.KEXIM_API_KEY }}
+        run: python scripts/fetch_kexim.py
+
+      - name: 바뀐 환율 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f data/kexim.json ] || { echo "저장할 파일 없음"; exit 0; }
+          git add data/kexim.json
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+            exit 0
+          fi
+          DATE=$(python -c "import json;print(json.load(open('data/kexim.json',encoding='utf-8'))['date'])")
+          git commit -m "수출입은행 환율 ${DATE}"
+          git push
