@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>환율계산기</title>
+<meta name="description" content="주요 통화 양방향 환율 계산, 여러 통화 동시 환산, 환율 추이 차트를 제공하는 환율계산기">
+<meta name="theme-color" content="#0e5e6f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1418" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e5e6f'/%3E%3Ctext x='32' y='43' font-size='30' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%82%A9%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --bg:#f3f1ec; --card:#fffdf9; --ink:#17232b; --muted:#68737b; --faint:#98a1a8;
+  --line:#e4dfd5; --field:#f7f5f0; --accent:#0e5e6f; --accent-soft:#e3eff0; --accent-ink:#ffffff;
+  --up:#d63a3a; --down:#2c6bd3; --ok:#2e9e6a; --warn:#d99a1e; --err:#d63a3a;
+  --shadow:0 1px 2px rgba(23,35,43,.05),0 10px 30px -12px rgba(23,35,43,.18);
+  --r:20px; --badge-l:91%; --badge-ink-l:28%; --badge-s:42%;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1418; --card:#161d22; --ink:#e7ecef; --muted:#97a3ab; --faint:#6c7881;
+    --line:#263139; --field:#1c252b; --accent:#5cc0cc; --accent-soft:#1a2d33; --accent-ink:#0f1418;
+    --up:#ff6b6b; --down:#6aa2ff; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px -12px rgba(0,0,0,.6);
+    --badge-l:24%; --badge-ink-l:82%; --badge-s:30%;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  font-size:15px; line-height:1.5; letter-spacing:-.01em;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+
+/* ---------- header ---------- */
+.top{max-width:1100px;margin:0 auto;padding:22px 20px 6px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand-mark{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:18px}
+.brand h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.03em}
+.brand small{display:block;color:var(--muted);font-size:12.5px;font-weight:500;margin-top:-2px}
+.status{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.status[data-state="fresh"] .dot{background:var(--ok)}
+.status[data-state="cached"] .dot{background:var(--warn)}
+.status[data-state="error"] .dot{background:var(--err)}
+.status[data-state="loading"] .dot{background:var(--accent);animation:pulse 1s infinite ease-in-out}
+@keyframes pulse{50%{opacity:.25}}
+.icon-btn{width:30px;height:30px;border-radius:50%;border:0;background:var(--field);display:grid;place-items:center;color:var(--ink)}
+.icon-btn:hover{background:var(--accent-soft)}
+.icon-btn svg{width:16px;height:16px}
+.status[data-state="loading"] .icon-btn svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1100px;margin:0 auto;padding:12px 20px 28px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){
+  .wrap{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:start}
+  .col-side{position:sticky;top:16px}
+}
+.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-head h2{font-size:15px;margin:0;font-weight:700;letter-spacing:-.02em}
+.card-head .sub{color:var(--muted);font-weight:500;font-size:13px}
+.text-btn{border:0;background:none;color:var(--accent);font-weight:600;font-size:13.5px;padding:6px 8px;border-radius:8px}
+.text-btn:hover{background:var(--accent-soft)}
+
+/* ---------- converter ---------- */
+.fields{position:relative;display:grid;gap:10px}
+.field{display:flex;align-items:center;gap:10px;background:var(--field);border:1.5px solid transparent;border-radius:16px;padding:12px 14px 12px 10px;transition:border-color .15s,background .15s}
+.field.active{border-color:var(--accent);background:var(--card)}
+.cur-btn{display:flex;align-items:center;gap:9px;border:0;background:none;padding:6px 8px 6px 4px;border-radius:12px;flex:none;text-align:left;max-width:48%}
+.cur-btn:hover{background:var(--accent-soft)}
+.cur-btn .code{font-weight:800;font-size:17px;letter-spacing:-.01em;line-height:1.15}
+.cur-btn .nm{display:block;color:var(--muted);font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.cur-btn .chev{color:var(--faint);width:14px;height:14px;flex:none}
+.amount-box{flex:1;min-width:0;text-align:right}
+.amount{width:100%;border:0;background:none;outline:none;text-align:right;font-size:clamp(22px,5.4vw,30px);font-weight:700;letter-spacing:-.03em;padding:0;font-variant-numeric:tabular-nums}
+.amount::placeholder{color:var(--faint)}
+.hint{display:block;font-size:12.5px;color:var(--muted);min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint b{color:var(--accent);font-weight:700}
+.swap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;border:4px solid var(--card);background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;z-index:2;transition:transform .25s}
+.swap:hover{transform:translate(-50%,-50%) rotate(180deg)}
+.swap svg{width:16px;height:16px}
+.rate-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap}
+.rate-main{font-size:14px;color:var(--muted)}
+.rate-main strong{color:var(--ink);font-size:16px;font-weight:700}
+.rate-sub{display:block;font-size:12.5px;color:var(--faint)}
+.pill-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:600}
+.pill-btn:hover{border-color:var(--accent);color:var(--accent)}
+.pill-btn svg{width:15px;height:15px}
+.tip{margin:12px 0 0;font-size:12.5px;color:var(--faint)}
+.tip kbd{font-family:inherit;background:var(--field);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12px;color:var(--muted)}
+[hidden]{display:none!important}
+.mode-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 12px}
+.seg button.off{opacity:.45}
+.rate-note{display:block;font-size:12.5px;color:var(--warn);margin-top:3px}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:5px;padding:0 4px;margin-left:5px;line-height:16px;vertical-align:2px}
+.tag.mk{color:var(--warn)}
+.row .who span.tag,.pk-item .t span.tag{display:inline-block;font-size:11px;color:var(--accent);overflow:visible;margin-left:5px}
+.row .who span.tag.mk{color:var(--warn)}
+
+/* ---------- badge ---------- */
+.badge{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;font-weight:800;font-size:15px;
+  background:hsl(var(--h) var(--badge-s) var(--badge-l));color:hsl(var(--h) 55% var(--badge-ink-l))}
+.badge.sm{width:32px;height:32px;border-radius:10px;font-size:13.5px}
+.badge.long{font-size:11.5px;letter-spacing:-.04em}
+
+/* ---------- chart ---------- */
+.seg{display:inline-flex;background:var(--field);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:5px 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.stat{background:var(--field);border-radius:12px;padding:9px 11px;min-width:0}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat small{font-size:11.5px;color:var(--faint)}
+.up{color:var(--up)} .down{color:var(--down)}
+.chart-box{position:relative;height:210px;touch-action:pan-y}
+.chart-box svg{display:block;width:100%;height:100%}
+.chart-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13.5px;text-align:center;padding:0 20px}
+.chart-tip{position:absolute;top:4px;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;padding:4px 8px;border-radius:7px;white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .1s}
+.chart-src{margin:8px 0 0;font-size:12px;color:var(--faint)}
+.axis{font-size:11px;fill:var(--faint);font-family:inherit}
+.grid{stroke:var(--line);stroke-width:1}
+
+/* ---------- multi list ---------- */
+.list{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:11px;padding:10px 8px;border-radius:12px;cursor:pointer;position:relative}
+.row:hover{background:var(--field)}
+.row.sel{background:var(--accent-soft)}
+.row + .row::before{content:"";position:absolute;left:51px;right:8px;top:0;border-top:1px solid var(--line)}
+.row:hover::before,.row:hover + .row::before,.row.sel::before,.row.sel + .row::before{border-color:transparent}
+.row .who{min-width:0;flex:1}
+.row .who b{display:block;font-size:14.5px;font-weight:700}
+.row .who span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .val{text-align:right;min-width:0}
+.row .val b{display:block;font-size:15.5px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.row .val span{display:block;font-size:12px;color:var(--faint);white-space:nowrap}
+.row .del{display:none;border:0;background:var(--field);color:var(--err);width:28px;height:28px;border-radius:50%;flex:none;font-size:17px;line-height:1}
+.editing .row .del{display:grid;place-items:center}
+.editing .row{cursor:default}
+.add-row{display:none;width:100%;margin-top:6px;border:1.5px dashed var(--line);background:none;border-radius:12px;padding:10px;color:var(--accent);font-weight:600}
+.editing .add-row{display:block}
+.add-row:hover{border-color:var(--accent)}
+
+/* ---------- footer ---------- */
+.foot{max-width:1100px;margin:0 auto;padding:0 20px 36px;color:var(--faint);font-size:12.5px}
+.foot p{margin:4px 0}
+.foot a{color:var(--muted)}
+
+/* ---------- picker ---------- */
+dialog.picker{border:0;padding:0;border-radius:22px;width:min(500px,94vw);max-height:min(640px,82vh);background:var(--card);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,0,0,.45)}
+dialog.picker[open]{display:flex;flex-direction:column}
+dialog.picker::backdrop{background:rgba(8,14,18,.45)}
+.pk-head{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+.pk-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pk-title h3{margin:0;font-size:16px;font-weight:700}
+.search{display:flex;align-items:center;gap:8px;background:var(--field);border-radius:12px;padding:0 12px}
+.search svg{width:16px;height:16px;color:var(--faint);flex:none}
+.search input{flex:1;border:0;background:none;outline:none;padding:11px 0;font-size:15px;min-width:0}
+.pk-body{overflow:auto;padding:6px 8px 14px;overscroll-behavior:contain}
+.pk-sec{font-size:12px;font-weight:700;color:var(--muted);padding:12px 10px 4px}
+.pk-item{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:8px 10px;border-radius:12px;text-align:left}
+.pk-item:hover,.pk-item:focus-visible{background:var(--field);outline:none}
+.pk-item .t{flex:1;min-width:0}
+.pk-item .t b{font-weight:700;margin-right:6px}
+.pk-item .t span{color:var(--muted);font-size:13.5px}
+.pk-item .t small{display:block;color:var(--faint);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-item .ck{color:var(--accent);font-weight:800}
+.empty{color:var(--muted);text-align:center;padding:30px 0;margin:0}
+@media (max-width:560px){
+  dialog.picker{width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:86vh}
+  .top{padding:16px 16px 4px}
+  .wrap{padding:10px 12px 22px;gap:12px}
+  .foot{padding:0 16px 30px}
+  .card{padding:15px;border-radius:18px}
+  .status .st-text{max-width:calc(100vw - 110px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cur-btn .nm{max-width:86px}
+}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">₩</div>
+    <div>
+      <h1>환율계산기</h1>
+      <small>양방향 환산 · 여러 통화 · 추이</small>
+    </div>
+  </div>
+  <div class="status" id="status" data-state="loading" role="status">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="st-text num" id="statusText">환율 불러오는 중…</span>
+    <button class="icon-btn" id="refreshBtn" type="button" title="환율 새로고침" aria-label="환율 새로고침">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="col">
+    <!-- 환산기 -->
+    <section class="card" aria-labelledby="convTitle">
+      <div class="card-head">
+        <h2 id="convTitle">환율 계산</h2>
+        <button class="text-btn" id="copyBtn" type="button">결과 복사</button>
+      </div>
+      <div class="mode-bar">
+        <div class="seg" id="modeSeg" role="group" aria-label="환율 기준">
+          <button type="button" data-mode="market" title="국제 시장 기준값 (하루 1회 갱신)">국제 시장</button>
+          <button type="button" data-mode="bank" title="한국수출입은행 고시 환율 (영업일 11시 전후)">은행 고시</button>
+        </div>
+        <div class="seg" id="typeSeg" role="group" aria-label="적용 환율" hidden>
+          <button type="button" data-type="base">매매기준율</button>
+          <button type="button" data-type="tts">송금 보낼 때</button>
+          <button type="button" data-type="ttb">송금 받을 때</button>
+        </div>
+      </div>
+      <div class="fields">
+        <div class="field active" id="fieldA">
+          <button class="cur-btn" id="curA" type="button" aria-label="보내는 통화 선택"></button>
+          <div class="amount-box">
+            <label class="sr" for="inA">보내는 금액</label>
+            <input class="amount" id="inA" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0">
+            <span class="hint num" id="hintA"></span>
+          </div>
+        </div>
+        <button class="swap" id="swapBtn" type="button" title="통화 바꾸기" aria-label="통화 바꾸기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>
+        </button>
+        <div class="field" id="fieldB">
+          <button class="cur-btn" id="curB" type="button" aria-label="받는 통화 선택"></button>
+          <div class="amount-box">
+            <label class="sr" for="inB">받는 금액</label>
+            <input class="amount" id="inB" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0">
+            <span class="hint num" id="hintB"></span>
+          </div>
+        </div>
+      </div>
+      <div class="rate-line">
+        <div class="rate-main num" id="rateLine" aria-live="polite">환율 불러오는 중…</div>
+      </div>
+      <p class="tip">아래 칸에 입력해도 거꾸로 계산됩니다. 금액 칸에서 <kbd>1200+350</kbd>처럼 사칙연산도 할 수 있습니다.</p>
+    </section>
+
+    <!-- 추이 -->
+    <section class="card" aria-labelledby="chartTitle">
+      <div class="card-head">
+        <h2 id="chartTitle">환율 추이</h2>
+        <div class="seg" id="periodSeg" role="group" aria-label="기간">
+          <button type="button" data-days="30">1개월</button>
+          <button type="button" data-days="90">3개월</button>
+          <button type="button" data-days="365">1년</button>
+        </div>
+      </div>
+      <div class="stats" id="stats">
+        <div class="stat"><span>기간 최고</span><b class="num" id="stHi">-</b><small class="num" id="stHiD">&nbsp;</small></div>
+        <div class="stat"><span>기간 최저</span><b class="num" id="stLo">-</b><small class="num" id="stLoD">&nbsp;</small></div>
+        <div class="stat"><span>기간 변동</span><b class="num" id="stCh">-</b><small class="num" id="stChP">&nbsp;</small></div>
+      </div>
+      <div class="chart-box" id="chartBox">
+        <svg id="chartSvg" aria-hidden="true"></svg>
+        <div class="chart-tip num" id="chartTip"></div>
+        <div class="chart-msg" id="chartMsg">추이 불러오는 중…</div>
+      </div>
+      <p class="chart-src" id="chartSrc">&nbsp;</p>
+    </section>
+  </div>
+
+  <div class="col col-side">
+    <!-- 여러 통화 -->
+    <section class="card" aria-labelledby="listTitle" id="listCard">
+      <div class="card-head">
+        <h2 id="listTitle">여러 통화로 보기 <span class="sub num" id="listSub"></span></h2>
+        <button class="text-btn" id="editBtn" type="button">편집</button>
+      </div>
+      <ul class="list" id="list"></ul>
+      <button class="add-row" id="addBtn" type="button">＋ 통화 추가</button>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p id="srcLine">환율 출처: -</p>
+  <p>‘국제 시장’은 하루 1회 갱신되는 시장 기준값이고, ‘은행 고시’는 한국수출입은행이 영업일 11시 전후에 고시하는 환율입니다. 거래 은행이 실제로 적용하는 환율·수수료와는 차이가 있을 수 있으니 송금·정산 전에는 거래 은행 환율을 확인하세요.</p>
+</footer>
+
+<dialog class="picker" id="picker" aria-labelledby="pkTitle">
+  <div class="pk-head">
+    <div class="pk-title">
+      <h3 id="pkTitle">통화 선택</h3>
+      <button class="icon-btn" id="pkClose" type="button" aria-label="닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="pkSearch" type="search" placeholder="통화 코드·국가·이름 검색 (예: 엔, usd, 유로)" autocomplete="off" spellcheck="false">
+    </label>
+  </div>
+  <div class="pk-body" id="pkBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= 기본 데이터 ================= */
+const NAMES = {
+  KRW:'대한민국 원',USD:'미국 달러',EUR:'유로',JPY:'일본 엔',CNY:'중국 위안',GBP:'영국 파운드',CHF:'스위스 프랑',
+  CAD:'캐나다 달러',AUD:'호주 달러',NZD:'뉴질랜드 달러',HKD:'홍콩 달러',TWD:'대만 달러',SGD:'싱가포르 달러',
+  THB:'태국 바트',VND:'베트남 동',PHP:'필리핀 페소',MYR:'말레이시아 링깃',IDR:'인도네시아 루피아',INR:'인도 루피',
+  MNT:'몽골 투그릭',KZT:'카자흐스탄 텡게',UZS:'우즈베키스탄 숨',AED:'아랍에미리트 디르함',SAR:'사우디 리얄',
+  QAR:'카타르 리얄',KWD:'쿠웨이트 디나르',BHD:'바레인 디나르',OMR:'오만 리알',ILS:'이스라엘 셰켈',TRY:'튀르키예 리라',
+  RUB:'러시아 루블',SEK:'스웨덴 크로나',NOK:'노르웨이 크로네',DKK:'덴마크 크로네',ISK:'아이슬란드 크로나',
+  PLN:'폴란드 즐로티',CZK:'체코 코루나',HUF:'헝가리 포린트',RON:'루마니아 레우',BGN:'불가리아 레프',
+  MXN:'멕시코 페소',BRL:'브라질 헤알',ARS:'아르헨티나 페소',CLP:'칠레 페소',COP:'콜롬비아 페소',PEN:'페루 솔',
+  ZAR:'남아프리카공화국 랜드',EGP:'이집트 파운드',PKR:'파키스탄 루피',BDT:'방글라데시 타카',LKR:'스리랑카 루피',
+  NPR:'네팔 루피',KHR:'캄보디아 리엘',LAK:'라오스 킵',MMK:'미얀마 짯',BND:'브루나이 달러',MOP:'마카오 파타카'
+};
+const SYMBOLS = {KRW:'₩',USD:'$',EUR:'€',JPY:'¥',CNY:'元',GBP:'£',CHF:'Fr',INR:'₹',VND:'₫',THB:'฿',PHP:'₱',RUB:'₽',TRY:'₺',ILS:'₪',KZT:'₸',MNT:'₮',TWD:'NT$',HKD:'HK$',SGD:'S$',AUD:'A$',CAD:'C$',NZD:'NZ$'};
+const POPULAR = ['KRW','USD','EUR','JPY','CNY','GBP','CHF','CAD','AUD','HKD','SGD','TWD','VND','THB'];
+const DEFAULT_LIST = ['KRW','USD','EUR','JPY','CNY','GBP','CHF','AUD','CAD','HKD','SGD','VND'];
+const UNIT100 = new Set(['JPY','VND','IDR']);   // 국내 관행: 100단위 표시
+const ZERO_DEC = new Set(['KRW','JPY','VND','IDR','CLP','KHR','LAK','MMK','UZS','ISK','HUF','TWD','COP','PYG']);
+const STALE_MS = 60 * 60 * 1000;                // 1시간 지나면 다시 조회
+const BANK_URL = 'data/kexim.json';             // GitHub Actions가 매 영업일 갱신 (README 참고)
+const TYPE_LABEL = {base:'매매기준율', tts:'송금 보낼 때', ttb:'송금 받을 때'};
+
+const RATE_SOURCES = [
+  { name:'ExchangeRate-API', label:'Rates By Exchange Rate API', link:'https://www.exchangerate-api.com',
+    url:'https://open.er-api.com/v6/latest/USD',
+    parse(j){ if(j.result !== 'success' || !j.rates) throw new Error('bad'); return { rates:j.rates, updated:j.time_last_update_unix*1000, dateOnly:false }; } },
+  { name:'Currency API (jsDelivr)', label:'fawazahmed0 Currency API', link:'https://github.com/fawazahmed0/exchange-api',
+    url:'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json', parse:parseFawaz },
+  { name:'Currency API (Cloudflare)', label:'fawazahmed0 Currency API', link:'https://github.com/fawazahmed0/exchange-api',
+    url:'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json', parse:parseFawaz }
+];
+
+/* ================= 유틸 ================= */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safe = f => { try{ return f(); }catch(e){ return undefined; } };
+const isCoarse = matchMedia('(pointer:coarse)').matches;
+
+let dnKo = null, dnEn = null;
+try{ dnKo = new Intl.DisplayNames(['ko'], {type:'currency', fallback:'none'}); dnEn = new Intl.DisplayNames(['en'], {type:'currency', fallback:'none'}); }catch(e){}
+const nameKo = c => NAMES[c] || (dnKo && safe(() => dnKo.of(c))) || c;
+const nameEn = c => (dnEn && safe(() => dnEn.of(c))) || '';
+const knownCode = c => /^[A-Z]{3}$/.test(c) && !!(NAMES[c] || (dnKo && safe(() => dnKo.of(c))));
+
+const digitMemo = {};
+function digits(c){
+  if(c in digitMemo) return digitMemo[c];
+  let d = ZERO_DEC.has(c) ? 0 : safe(() => new Intl.NumberFormat('en', {style:'currency', currency:c}).resolvedOptions().maximumFractionDigits);
+  if(typeof d !== 'number') d = 2;
+  return (digitMemo[c] = d);
+}
+function symbol(c){
+  if(SYMBOLS[c]) return SYMBOLS[c];
+  let s = safe(() => new Intl.NumberFormat('en', {style:'currency', currency:c, currencyDisplay:'narrowSymbol'}).formatToParts(0).find(p => p.type === 'currency').value);
+  if(!s || s.length > 3 || /^[A-Z]{2,3}$/.test(s)) s = c.slice(0, 2);
+  return s;
+}
+function hue(c){ let h = 0; for(const ch of c) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+function badge(c, sm){
+  const s = symbol(c);
+  return `<span class="badge${sm ? ' sm' : ''}${s.length > 2 ? ' long' : ''}" style="--h:${hue(c)}" aria-hidden="true">${esc(s)}</span>`;
+}
+const unitOf = c => UNIT100.has(c) ? 100 : (c === 'KRW' ? 1000 : 1);
+const unitLabel = c => c === 'KRW' ? '1,000원' : `${unitOf(c).toLocaleString('en-US')} ${c}`;
+const tail = c => c === 'KRW' ? '원' : ' ' + c;
+
+function fmtAmount(v, c){
+  if(v == null || !isFinite(v)) return '';
+  const d = digits(c), a = Math.abs(v);
+  if(a > 0 && a < Math.pow(10, -d)) return v.toLocaleString('en-US', {maximumSignificantDigits:3});
+  return v.toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
+}
+function fmtRate(r){
+  if(r == null || !isFinite(r)) return '-';
+  const a = Math.abs(r);
+  if(a >= 100) return r.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  if(a >= 1) return r.toLocaleString('en-US', {minimumFractionDigits:4, maximumFractionDigits:4});
+  return r.toLocaleString('en-US', {minimumSignificantDigits:4, maximumSignificantDigits:4});
+}
+/* 변동폭: 기준값 크기에 맞춰 자릿수 통일 */
+function fmtDelta(ch, ref){
+  const a = Math.abs(ref);
+  const d = a >= 100 ? 2 : a >= 1 ? 4 : Math.min(8, 3 - Math.floor(Math.log10(a)));
+  return Math.abs(ch).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
+}
+const WD = ['일','월','화','수','목','금','토'];
+const pad2 = n => String(n).padStart(2, '0');
+function fmtDate(ts, dateOnly){
+  const d = new Date(ts);
+  const s = `${d.getFullYear()}.${pad2(d.getMonth()+1)}.${pad2(d.getDate())}(${WD[d.getDay()]})`;
+  return dateOnly ? s : `${s} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const shortDate = (s, withYear) => { const [y, m, d] = s.split('-'); return withYear ? `${y.slice(2)}.${m}.${d}` : `${m}.${d}`; };
+
+async function fetchJSON(url, ms = 9000){
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try{
+    const r = await fetch(url, {signal:ctl.signal, cache:'no-cache'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  }finally{ clearTimeout(t); }
+}
+function parseFawaz(j){
+  if(!j || !j.usd) throw new Error('bad');
+  const rates = {};
+  for(const k in j.usd){ const K = k.toUpperCase(); if(knownCode(K) && typeof j.usd[k] === 'number') rates[K] = j.usd[k]; }
+  rates.USD = 1;
+  return { rates, updated: Date.parse(j.date + 'T00:00:00Z'), dateOnly:true };
+}
+
+/* 사칙연산 계산 (eval 미사용) */
+function evalExpr(raw){
+  let s = String(raw).replace(/,/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
+  s = s.replace(/[+\-*/(.]+$/, '');
+  if(!s) return null;
+  if(!/^[0-9.+\-*/()]+$/.test(s)) return NaN;
+  let i = 0;
+  const num = () => { const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)); if(!m) throw 0; i += m[0].length; return parseFloat(m[0]); };
+  const factor = () => {
+    if(s[i] === '-'){ i++; return -factor(); }
+    if(s[i] === '+'){ i++; return factor(); }
+    if(s[i] === '('){ i++; const v = expr(); if(s[i] === ')') i++; return v; }
+    return num();
+  };
+  const term = () => { let v = factor(); while(s[i] === '*' || s[i] === '/'){ const op = s[i++]; const r = factor(); v = op === '*' ? v * r : v / r; } return v; };
+  const expr = () => { let v = term(); while(s[i] === '+' || s[i] === '-'){ const op = s[i++]; const r = term(); v = op === '+' ? v + r : v - r; } return v; };
+  try{ const v = expr(); return i === s.length && isFinite(v) ? v : NaN; }catch(e){ return NaN; }
+}
+const isExpr = s => /[+*/×÷()]|\d\s*-/.test(String(s).replace(/,/g, ''));
+
+/* 입력 중 천 단위 콤마 (커서 위치 유지) */
+function groupInput(el){
+  const raw = el.value;
+  if(isExpr(raw)) return;
+  const caret = el.selectionStart ?? raw.length;
+  const before = raw.slice(0, caret).replace(/[^0-9.]/g, '').length;
+  const clean = raw.replace(/[^0-9.]/g, '');
+  const dot = clean.indexOf('.');
+  let ip = dot < 0 ? clean : clean.slice(0, dot);
+  const dp = dot < 0 ? '' : '.' + clean.slice(dot + 1).replace(/\./g, '');
+  ip = ip.replace(/^0+(?=\d)/, '');
+  if(!ip && dp) ip = '0';
+  const out = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + dp;
+  if(out === raw) return;
+  el.value = out;
+  let pos = 0, seen = 0;
+  while(pos < out.length && seen < before){ if(/[0-9.]/.test(out[pos])) seen++; pos++; }
+  try{ el.setSelectionRange(pos, pos); }catch(e){}
+}
+
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); return true; }catch(e){
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(_){}
+    ta.remove(); return ok;
+  }
+}
+
+/* ================= 상태 ================= */
+const saved = store.get('fx.input', {side:'a', text:'1'});
+const state = {
+  a: store.get('fx.a', 'USD'),
+  b: store.get('fx.b', 'KRW'),
+  side: saved.side === 'b' ? 'b' : 'a',
+  list: store.get('fx.list', DEFAULT_LIST),
+  period: store.get('fx.period', 30),
+  data: null,          // {rates, updated, dateOnly, source, label, link, fetched}
+  mode: store.get('fx.mode', 'market'),   // market | bank
+  rtype: store.get('fx.rtype', 'base'),   // base | tts | ttb
+  bank: null, bankFresh: false, bankChecked: 0, mstate: 'loading',
+  valA: NaN, valB: NaN,
+  editing: false
+};
+if(![30, 90, 365].includes(state.period)) state.period = 30;
+if(!['market', 'bank'].includes(state.mode)) state.mode = 'market';
+if(!['base', 'tts', 'ttb'].includes(state.rtype)) state.rtype = 'base';
+if(!Array.isArray(state.list)) state.list = DEFAULT_LIST.slice();
+
+const inA = $('inA'), inB = $('inB');
+(state.side === 'a' ? inA : inB).value = saved.text ?? '1';
+
+/* 국제 시장 환율 (USD 기준 응답에서 교차 계산) */
+function marketRate(f, t){
+  const R = state.data && state.data.rates;
+  if(!R) return NaN;
+  if(f === t) return 1;
+  const rf = f === 'USD' ? 1 : R[f], rt = t === 'USD' ? 1 : R[t];
+  return (rf && rt) ? rt / rf : NaN;
+}
+/* 은행 고시 (한국수출입은행) */
+const bankOn = () => state.mode === 'bank' && !!state.bank;
+const bankHas = c => bankOn() && !!state.bank.rates[c];
+function krwPer(c, type){                // 1단위당 원화
+  if(c === 'KRW') return 1;
+  if(bankOn()){
+    const pick = b => (b[type] || b.base) / b.unit;
+    const b = state.bank.rates[c];
+    if(b) return pick(b);
+    // 고시가 없는 통화: 고시 달러 환율 × 시장 교차환율
+    const usd = state.bank.rates.USD, m = marketRate(c, 'USD');
+    return usd && isFinite(m) ? pick(usd) * m : NaN;
+  }
+  return marketRate(c, 'KRW');
+}
+// 송금 환율은 원화가 낀 통화쌍에만 적용, 나머지는 매매기준율 교차
+const effType = (f, t) => (bankOn() && (f === 'KRW' || t === 'KRW')) ? state.rtype : 'base';
+function rateOf(f, t){
+  if(f === t) return 1;
+  if(!bankOn()) return marketRate(f, t);
+  const type = effType(f, t);
+  return krwPer(f, type) / krwPer(t, type);
+}
+function normalizeBank(j){
+  if(!j || !j.rates || !j.rates.USD || !j.date) return null;
+  const rates = {};
+  for(const [c, x] of Object.entries(j.rates)){
+    if(x && +x.base > 0 && +x.unit > 0) rates[c] = {unit:+x.unit, base:+x.base, tts:+x.tts || null, ttb:+x.ttb || null, name:x.name || '', alias:x.alias};
+  }
+  if(rates.CNH && !rates.CNY) rates.CNY = {...rates.CNH, alias:'CNH(역외 위안)'};
+  return {date:j.date, fetchedAt:j.fetchedAt, source:j.source || '한국수출입은행', rates};
+}
+function saveInput(){
+  store.set('fx.input', {side:state.side, text:(state.side === 'a' ? inA : inB).value});
+  store.set('fx.a', state.a); store.set('fx.b', state.b);
+}
+
+/* ================= 렌더링 ================= */
+function renderCurBtn(btn, c){
+  btn.innerHTML = `${badge(c)}<span><span class="code">${c}</span><span class="nm">${esc(nameKo(c))}</span></span>
+    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+}
+
+function recalc(){
+  const r = rateOf(state.a, state.b);
+  const srcEl = state.side === 'a' ? inA : inB, dstEl = state.side === 'a' ? inB : inA;
+  const v = evalExpr(srcEl.value);
+  const out = (v == null || isNaN(v) || isNaN(r)) ? NaN : (state.side === 'a' ? v * r : v / r);
+  if(state.side === 'a'){ state.valA = v; state.valB = out; } else { state.valB = v; state.valA = out; }
+  dstEl.value = isNaN(out) ? '' : fmtAmount(out, state.side === 'a' ? state.b : state.a);
+
+  // 계산식 미리보기
+  const hintSrc = state.side === 'a' ? $('hintA') : $('hintB');
+  const hintDst = state.side === 'a' ? $('hintB') : $('hintA');
+  hintDst.textContent = '';
+  if(isExpr(srcEl.value) && v != null && !isNaN(v)) hintSrc.innerHTML = `= <b>${fmtAmount(v, state.side === 'a' ? state.a : state.b)}</b>`;
+  else if(isExpr(srcEl.value)) hintSrc.textContent = '계산식을 확인하세요';
+  else hintSrc.textContent = '';
+
+  $('fieldA').classList.toggle('active', state.side === 'a');
+  $('fieldB').classList.toggle('active', state.side === 'b');
+
+  // 환율 한 줄
+  const line = $('rateLine');
+  const a = state.a, b = state.b;
+  if(!state.data && !bankOn()) line.textContent = '환율 불러오는 중…';
+  else if(isNaN(r)) line.textContent = '이 통화쌍의 환율 정보가 없습니다';
+  else {
+    const ua = unitOf(a), ub = unitOf(b);
+    let html = `${esc(unitLabel(a))} = <strong>${fmtRate(r * ua)}${esc(tail(b))}</strong>`;
+    if(bankOn()) html += `<span class="tag">${TYPE_LABEL[effType(a, b)]}</span>`;
+    html += `<span class="rate-sub">${esc(unitLabel(b))} = ${fmtRate(ub / r)}${esc(tail(a))}</span>`;
+    if(bankOn()){
+      const fx = a === 'KRW' ? b : (b === 'KRW' ? a : null);
+      if(fx && bankHas(fx)){
+        const x = state.bank.rates[fx];
+        html += `<span class="rate-sub">${x.unit} ${fx} 기준 · 매매기준율 ${fmtRate(x.base)} · 보낼 때 ${fmtRate(x.tts)} · 받을 때 ${fmtRate(x.ttb)}${x.alias ? ` · ${esc(x.alias)} 고시` : ''}</span>`;
+      }
+      const miss = [a, b].filter(c => c !== 'KRW' && !bankHas(c));
+      if(miss.length) html += `<span class="rate-note">${miss.join('·')}는 수출입은행 고시가 없어 고시 달러 환율과 시장 환율로 교차 계산했습니다</span>`;
+      else if(!fx && state.rtype !== 'base') html += `<span class="rate-note">원화가 없는 통화쌍은 매매기준율로 교차 계산합니다</span>`;
+    }
+    line.innerHTML = html;
+  }
+  renderList();
+}
+
+function renderList(){
+  const base = state.a;
+  const amt = isFinite(state.valA) && state.valA != null ? state.valA : 0;
+  $('listSub').textContent = `${fmtAmount(amt, base) || '0'} ${base} 기준` + (bankOn() ? ` · ${TYPE_LABEL[state.rtype]}` : '');
+  const rows = state.list.filter(c => c !== base);
+  $('list').innerHTML = rows.map(c => {
+    const r = rateOf(base, c);
+    const val = isNaN(r) ? '—' : fmtAmount(amt * r, c);
+    let sub = '';
+    if(c !== 'KRW'){ const k = rateOf(c, 'KRW'); sub = isNaN(k) ? '' : `${unitLabel(c)} = ${fmtRate(k * unitOf(c))}원`; }
+    else if(base !== 'KRW'){ const k = rateOf(base, 'KRW'); sub = isNaN(k) ? '' : `${unitLabel(base)} = ${fmtRate(k * unitOf(base))}원`; }
+    const mk = bankOn() && c !== 'KRW' && !bankHas(c) ? '<span class="tag mk">시장</span>' : '';
+    return `<li class="row${c === state.b ? ' sel' : ''}" data-code="${c}" tabindex="0" role="button" aria-label="${esc(nameKo(c))}를 받는 통화로 선택">
+      ${badge(c, true)}
+      <div class="who"><b>${c}${mk}</b><span>${esc(nameKo(c))}</span></div>
+      <div class="val num"><b>${val}</b><span>${esc(sub)}</span></div>
+      <button class="del" type="button" data-del="${c}" aria-label="${c} 삭제">×</button>
+    </li>`;
+  }).join('') || '<li class="empty">편집에서 통화를 추가하세요</li>';
+}
+
+function renderStatus(marketState){
+  if(marketState) state.mstate = marketState;
+  const st = $('status'), d = state.data, ms = state.mstate;
+  let txt, s;
+  if(bankOn()){
+    s = ms === 'loading' ? 'loading' : (state.bankFresh ? 'fresh' : 'cached');
+    txt = `${fmtDate(Date.parse(state.bank.date + 'T12:00:00+09:00'), true)} 수출입은행 고시` + (state.bankFresh ? '' : ' · 저장본');
+    st.title = `출처: 한국수출입은행 현재환율\n수집: ${state.bank.fetchedAt ? fmtDate(Date.parse(state.bank.fetchedAt)) : '-'}`;
+  } else {
+    s = ms;
+    if(ms === 'loading' && !d) txt = '환율 불러오는 중…';
+    else if(ms === 'error' && !d) txt = '환율을 불러오지 못했습니다';
+    else if(d) txt = `${fmtDate(d.updated, d.dateOnly)} 기준` + (ms === 'cached' ? ' · 저장본' : '');
+    else txt = '-';
+    st.title = d ? `출처: ${d.source}\n조회: ${fmtDate(d.fetched)}` : '';
+  }
+  st.dataset.state = s;
+  $('statusText').textContent = txt;
+  const parts = [];
+  if(d) parts.push(`국제 시장 – <a href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.label)}</a> (조회 ${esc(fmtDate(d.fetched))})`);
+  if(state.bank) parts.push(`은행 고시 – <a href="https://www.koreaexim.go.kr" target="_blank" rel="noopener">한국수출입은행</a> (${esc(state.bank.date)} 고시)`);
+  if(parts.length) $('srcLine').innerHTML = '환율 출처: ' + parts.join(' · ');
+}
+
+function renderModeUI(){
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === (bankOn() ? 'bank' : 'market'))));
+  document.querySelector('#modeSeg [data-mode="bank"]').classList.toggle('off', !state.bank);
+  $('typeSeg').hidden = !bankOn();
+  document.querySelectorAll('#typeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === state.rtype)));
+}
+
+function renderAll(){
+  renderCurBtn($('curA'), state.a);
+  renderCurBtn($('curB'), state.b);
+  recalc();
+}
+
+/* ================= 환율 불러오기 ================= */
+let loadingRates = false;
+async function refreshRates(manual){
+  if(loadingRates) return;
+  loadingRates = true;
+  renderStatus('loading');
+  for(const src of RATE_SOURCES){
+    try{
+      const j = await fetchJSON(src.url);
+      const p = src.parse(j);
+      if(!p.rates || !p.rates.KRW) throw new Error('KRW 없음');
+      state.data = {...p, source:src.name, label:src.label, link:src.link, fetched:Date.now()};
+      store.set('fx.rates', state.data);
+      loadingRates = false;
+      renderStatus('fresh'); recalc();
+      if(manual) toast('최신 환율을 불러왔습니다');
+      return;
+    }catch(e){ console.warn('[환율] ' + src.name + ' 실패', e); }
+  }
+  loadingRates = false;
+  if(state.data){ renderStatus('cached'); toast('최신 환율을 불러오지 못해 저장된 환율로 계산합니다'); }
+  else { renderStatus('error'); $('rateLine').textContent = '환율을 불러오지 못했습니다. 새로고침 버튼을 눌러 다시 시도하세요.'; }
+}
+const isStale = () => !state.data || (Date.now() - (state.data.fetched || 0)) > STALE_MS;
+
+/* 수출입은행 고시 파일 (같은 저장소의 data/kexim.json) */
+let bankLoading = false;
+async function loadBank(){
+  if(bankLoading) return;
+  bankLoading = true;
+  try{
+    if(location.protocol === 'file:') throw new Error('PC에서 파일로 열면 읽을 수 없음 (GitHub Pages에서 동작)');
+    const nb = normalizeBank(await fetchJSON(BANK_URL, 8000));
+    if(!nb) throw new Error('형식 오류');
+    state.bank = nb; state.bankFresh = true;
+    store.set('fx.bank', nb);
+  }catch(e){
+    console.info('[은행 고시] 파일을 읽지 못했습니다:', e.message);
+    state.bankFresh = false;
+  }
+  bankLoading = false;
+  state.bankChecked = Date.now();
+  if(state.mode === 'bank' && !state.bank){ state.mode = 'market'; store.set('fx.mode', 'market'); }
+  renderModeUI(); renderStatus(); recalc();
+}
+
+/* ================= 추이 차트 ================= */
+const histCache = {};
+let chartData = null, chartToken = 0;
+
+async function fetchHistory(f, t, days){
+  const end = new Date(), start = new Date(Date.now() - days * 864e5);
+  try{
+    // 유로 기준(ECB 원자료)으로 받아 교차 환율을 직접 계산 → 소수점이 잘려 계단처럼 보이는 문제 방지
+    const syms = [f, t].filter(c => c !== 'EUR').join(',');
+    const j = await fetchJSON(`https://api.frankfurter.dev/v1/${ymd(start)}..${ymd(end)}?base=EUR&symbols=${syms}`);
+    const pick = (o, c) => c === 'EUR' ? 1 : o[c];
+    const pts = Object.keys(j.rates || {}).sort().map(d => ({d, v:pick(j.rates[d], t) / pick(j.rates[d], f)})).filter(p => isFinite(p.v) && p.v > 0);
+    if(pts.length >= 2) return {pts, src:'Frankfurter (유럽중앙은행 등 중앙은행 고시 기준, 영업일)', link:'https://frankfurter.dev'};
+  }catch(e){ console.warn('[추이] Frankfurter 실패', e); }
+  // 대체: 날짜별 표본 조회
+  const step = days <= 31 ? 3 : days <= 92 ? 7 : 28;
+  const dates = [];
+  for(let k = 1; k <= days; k += step) dates.push(ymd(new Date(Date.now() - k * 864e5)));
+  dates.reverse();
+  const fl = f.toLowerCase(), tl = t.toLowerCase();
+  const res = await Promise.all(dates.map(async d => {
+    for(const u of [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${d}/v1/currencies/${fl}.min.json`,
+                    `https://${d}.currency-api.pages.dev/v1/currencies/${fl}.min.json`]){
+      try{ const j = await fetchJSON(u); const v = j[fl] && j[fl][tl]; if(typeof v === 'number') return {d, v}; }catch(e){}
+    }
+    return null;
+  }));
+  const pts = res.filter(Boolean);
+  if(pts.length >= 2) return {pts, src:`fawazahmed0 Currency API (${step}일 간격 표본)`, link:'https://github.com/fawazahmed0/exchange-api'};
+  return null;
+}
+
+function chartMsg(text){
+  $('chartMsg').textContent = text; $('chartMsg').style.display = text ? 'grid' : 'none';
+  if(text){ $('chartSvg').innerHTML = ''; ['stHi','stLo','stCh'].forEach(id => { $(id).textContent = '-'; $(id).className = 'num'; }); ['stHiD','stLoD','stChP'].forEach(id => $(id).innerHTML = '&nbsp;'); }
+}
+
+async function loadChart(){
+  const f = state.a, t = state.b, days = state.period;
+  document.querySelectorAll('#periodSeg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.days === days)));
+  $('chartTitle').textContent = `${f} → ${t} 추이`;
+  const token = ++chartToken;
+  chartData = null;
+  if(f === t){ chartMsg('같은 통화끼리는 추이가 없습니다'); $('chartSrc').innerHTML = '&nbsp;'; return; }
+  const key = `${f}|${t}|${days}`;
+  chartMsg('추이 불러오는 중…');
+  let res = histCache[key];
+  if(!res){ res = await fetchHistory(f, t, days); if(res) histCache[key] = res; }
+  if(token !== chartToken) return;
+  if(!res){ chartMsg('추이 데이터를 불러오지 못했습니다'); $('chartSrc').innerHTML = '&nbsp;'; return; }
+  chartData = {...res, f, t, days};
+  chartMsg('');
+  $('chartSrc').innerHTML = `${esc(unitLabel(f))}당 ${t} · 출처: <a href="${esc(res.link)}" target="_blank" rel="noopener">${esc(res.src)}</a>`;
+  drawChart();
+}
+
+function drawChart(){
+  if(!chartData) return;
+  const {pts, f, t, days} = chartData;
+  const u = unitOf(f);
+  const vals = pts.map(p => p.v * u);
+  const box = $('chartBox'), svg = $('chartSvg');
+  const W = Math.max(280, box.clientWidth), H = box.clientHeight || 210;
+  const padL = 6, padR = 62, padT = 30, padB = 24;
+  let mn = Math.min(...vals), mx = Math.max(...vals);
+  const iMn = vals.indexOf(mn), iMx = vals.indexOf(mx);
+  let span = mx - mn; if(span === 0) span = Math.abs(mx) * 0.01 || 1;
+  const lo = mn - span * 0.1, hi = mx + span * 0.1;
+  const n = vals.length;
+  const X = i => padL + (W - padL - padR) * (n === 1 ? 0 : i / (n - 1));
+  const Y = v => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo));
+  const first = vals[0], last = vals[n - 1];
+  const up = last >= first;
+  const col = up ? 'var(--up)' : 'var(--down)';
+  const line = vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const area = `${line}L${X(n - 1).toFixed(1)},${H - padB}L${X(0).toFixed(1)},${H - padB}Z`;
+  const ticks = [mx, (mx + mn) / 2, mn];
+  const withYear = days > 92;
+  const xl = [0, Math.floor((n - 1) / 2), n - 1];
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${up ? '#d63a3a' : '#2c6bd3'}" stop-opacity=".18"/>
+      <stop offset="1" stop-color="${up ? '#d63a3a' : '#2c6bd3'}" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map(v => `<line class="grid" x1="${padL}" x2="${W - padR + 6}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke-dasharray="3 4"/>
+      <text class="axis" x="${W - padR + 10}" y="${(Y(v) + 4).toFixed(1)}">${fmtRate(v)}</text>`).join('')}
+    ${xl.map((i, k) => `<text class="axis" x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}">${shortDate(pts[i].d, withYear)}</text>`).join('')}
+    <path d="${area}" fill="url(#g)"/>
+    <path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(n - 1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="3.5" fill="${col}"/>
+    <line id="cGuide" x1="0" x2="0" y1="${padT - 8}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1" opacity="0"/>
+    <circle id="cDot" r="4.5" fill="var(--card)" stroke="${col}" stroke-width="2.2" opacity="0"/>
+    <rect id="cHit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+
+  // 통계
+  const ch = last - first, pct = first ? ch / first * 100 : 0;
+  $('stHi').textContent = fmtRate(mx); $('stHi').className = 'num';
+  $('stHiD').textContent = shortDate(pts[iMx].d, true);
+  $('stLo').textContent = fmtRate(mn); $('stLo').className = 'num';
+  $('stLoD').textContent = shortDate(pts[iMn].d, true);
+  $('stCh').textContent = `${ch > 0 ? '▲' : ch < 0 ? '▼' : ''} ${fmtDelta(ch, last)}`;
+  $('stCh').className = 'num ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : '');
+  $('stChP').textContent = `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
+
+  // 마우스·터치 툴팁
+  const tip = $('chartTip'), guide = $('cGuide'), dot = $('cDot'), hit = $('cHit');
+  const show = ev => {
+    const rect = svg.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) * (W / rect.width);
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - padL) / ((W - padL - padR) / Math.max(1, n - 1)))));
+    const cx = X(i), cy = Y(vals[i]);
+    guide.setAttribute('x1', cx); guide.setAttribute('x2', cx); guide.setAttribute('opacity', '.5');
+    dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('opacity', '1');
+    tip.textContent = `${pts[i].d.replace(/-/g, '.')} · ${fmtRate(vals[i])}`;
+    const px = cx * rect.width / W;
+    tip.style.left = Math.max(70, Math.min(rect.width - 70, px)) + 'px';
+    tip.style.opacity = '1';
+  };
+  const hide = () => { tip.style.opacity = '0'; guide.setAttribute('opacity', '0'); dot.setAttribute('opacity', '0'); };
+  hit.addEventListener('pointermove', show);
+  hit.addEventListener('pointerdown', show);
+  hit.addEventListener('pointerleave', hide);
+}
+
+/* ================= 통화 선택 창 ================= */
+const dlg = $('picker');
+let pick = null; // {title, selected, exclude, onPick}
+
+function availableCodes(){
+  const set = new Set(Object.keys(NAMES));
+  if(state.data) Object.keys(state.data.rates).forEach(c => { if(knownCode(c)) set.add(c); });
+  return [...set].filter(c => !state.data || state.data.rates[c] != null || c === 'USD');
+}
+function openPicker(opts){
+  pick = opts;
+  $('pkTitle').textContent = opts.title;
+  $('pkSearch').value = '';
+  renderPicker();
+  if(typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  $('pkBody').scrollTop = 0;
+  if(!isCoarse) setTimeout(() => $('pkSearch').focus(), 30);
+}
+function closePicker(){ if(dlg.open){ if(dlg.close) dlg.close(); else dlg.removeAttribute('open'); } }
+function pkItem(c){
+  const en = nameEn(c);
+  return `<button class="pk-item" type="button" data-code="${c}">${badge(c, true)}
+    <span class="t"><b>${c}</b><span>${esc(nameKo(c))}</span>${bankHas(c) ? '<span class="tag">고시</span>' : ''}${en ? `<small>${esc(en)}</small>` : ''}</span>
+    ${c === pick.selected ? '<span class="ck">✓</span>' : ''}</button>`;
+}
+function renderPicker(){
+  const q = $('pkSearch').value.trim().toLowerCase();
+  const ex = new Set(pick.exclude || []);
+  const all = availableCodes().filter(c => !ex.has(c));
+  const match = c => !q || c.toLowerCase().includes(q) || nameKo(c).toLowerCase().includes(q) || nameEn(c).toLowerCase().includes(q);
+  let html = '';
+  if(!q){
+    const pop = POPULAR.filter(c => all.includes(c));
+    if(pop.length) html += `<div class="pk-sec">자주 쓰는 통화</div>` + pop.map(pkItem).join('');
+  }
+  const res = all.filter(match).sort((a, b) => {
+    if(q){ const ea = a.toLowerCase() === q, eb = b.toLowerCase() === q; if(ea !== eb) return ea ? -1 : 1; }
+    return nameKo(a).localeCompare(nameKo(b), 'ko');
+  });
+  html += `<div class="pk-sec">${q ? '검색 결과' : '전체 통화'} ${res.length}</div>` + res.map(pkItem).join('');
+  if(q && !res.length) html = '<p class="empty">검색 결과가 없습니다</p>';
+  $('pkBody').innerHTML = html;
+}
+$('pkSearch').addEventListener('input', renderPicker);
+$('pkSearch').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); const first = $('pkBody').querySelector('.pk-item'); if(first) first.click(); }
+});
+$('pkBody').addEventListener('click', e => {
+  const b = e.target.closest('.pk-item'); if(!b || !pick) return;
+  const fn = pick.onPick; closePicker(); fn(b.dataset.code);
+});
+$('pkClose').addEventListener('click', closePicker);
+dlg.addEventListener('click', e => { if(e.target === dlg) closePicker(); });
+
+/* ================= 이벤트 ================= */
+function setCurrency(side, code){
+  const other = side === 'a' ? state.b : state.a;
+  if(code === other){ // 같은 통화를 고르면 서로 맞바꿈
+    [state.a, state.b] = [state.b, state.a];
+  } else state[side] = code;
+  saveInput(); renderAll(); loadChart();
+}
+$('curA').addEventListener('click', () => openPicker({title:'위 통화 선택', selected:state.a, onPick:c => setCurrency('a', c)}));
+$('curB').addEventListener('click', () => openPicker({title:'아래 통화 선택', selected:state.b, onPick:c => setCurrency('b', c)}));
+
+$('swapBtn').addEventListener('click', () => {
+  // 위·아래 줄을 통째로 맞바꿈 (입력한 금액은 그 통화와 함께 이동)
+  const txt = (state.side === 'a' ? inA : inB).value;
+  [state.a, state.b] = [state.b, state.a];
+  state.side = state.side === 'a' ? 'b' : 'a';
+  (state.side === 'a' ? inA : inB).value = txt;
+  saveInput(); renderAll(); loadChart();
+});
+
+for(const [el, side] of [[inA, 'a'], [inB, 'b']]){
+  el.addEventListener('focus', () => {
+    const v = el.value;   // 포커스 직후 바로 입력을 시작했으면 전체 선택하지 않음
+    setTimeout(() => { if(document.activeElement === el && el.value === v) el.select(); }, 0);
+  });
+  el.addEventListener('input', () => {
+    state.side = side;
+    const filtered = el.value.replace(/[^0-9.,+\-*/×÷xX() ]/g, '');
+    if(filtered !== el.value) el.value = filtered;
+    groupInput(el);
+    recalc(); saveInput();
+  });
+  const settle = () => {
+    if(state.side !== side || !isExpr(el.value)) return;
+    const v = evalExpr(el.value);
+    if(v != null && !isNaN(v)){ el.value = fmtAmount(v, side === 'a' ? state.a : state.b); recalc(); saveInput(); }
+  };
+  el.addEventListener('keydown', e => { if(e.key === 'Enter'){ settle(); el.blur(); } });
+  el.addEventListener('blur', settle);
+}
+
+$('copyBtn').addEventListener('click', async () => {
+  const r = rateOf(state.a, state.b);
+  if((!state.data && !bankOn()) || isNaN(r) || state.valA == null || isNaN(state.valA)){ toast('복사할 결과가 없습니다'); return; }
+  const d = state.data;
+  const src = bankOn()
+    ? `${TYPE_LABEL[effType(state.a, state.b)]}, ${state.bank.date.replace(/-/g, '.')} 한국수출입은행 고시`
+    : `${fmtDate(d.updated, d.dateOnly)} 기준, 출처 ${d.source}`;
+  const text = `${state.a} ${fmtAmount(state.valA, state.a)} = ${state.b} ${fmtAmount(state.valB, state.b)}\n` +
+    `(적용 환율 ${unitLabel(state.a)} = ${fmtRate(r * unitOf(state.a))}${tail(state.b)}, ${src})`;
+  toast(await copyText(text) ? '계산 결과를 복사했습니다' : '복사하지 못했습니다');
+});
+
+$('refreshBtn').addEventListener('click', () => {
+  loadBank();
+  if(state.data && Date.now() - state.data.fetched < 60 * 1000 && state.mstate === 'fresh'){ toast('방금 불러온 최신 환율입니다'); return; }
+  refreshRates(true);
+});
+
+$('modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.mode === 'bank' && !state.bank){
+    toast(bankLoading ? '은행 고시 환율을 불러오는 중입니다' : '은행 고시 환율 파일이 아직 없습니다. README의 ‘수출입은행 환율 연결’을 확인하세요');
+    return;
+  }
+  state.mode = b.dataset.mode; store.set('fx.mode', state.mode);
+  renderModeUI(); renderStatus(); recalc();
+});
+$('typeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  state.rtype = b.dataset.type; store.set('fx.rtype', state.rtype);
+  renderModeUI(); recalc();
+});
+
+$('periodSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  state.period = +b.dataset.days; store.set('fx.period', state.period); loadChart();
+});
+
+$('list').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if(del){ e.stopPropagation(); state.list = state.list.filter(c => c !== del.dataset.del); store.set('fx.list', state.list); renderList(); return; }
+  if(state.editing) return;
+  const row = e.target.closest('.row'); if(!row) return;
+  setCurrency('b', row.dataset.code);
+});
+$('list').addEventListener('keydown', e => {
+  if((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('row') && !state.editing){ e.preventDefault(); setCurrency('b', e.target.dataset.code); }
+});
+$('editBtn').addEventListener('click', () => {
+  state.editing = !state.editing;
+  $('listCard').classList.toggle('editing', state.editing);
+  $('editBtn').textContent = state.editing ? '완료' : '편집';
+});
+$('addBtn').addEventListener('click', () => openPicker({
+  title:'목록에 통화 추가', selected:null, exclude:state.list,
+  onPick:c => { state.list.push(c); store.set('fx.list', state.list); renderList(); toast(`${c} ${nameKo(c)}를 추가했습니다`); }
+}));
+
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) return;
+  if(isStale()) refreshRates(false);
+  if(Date.now() - state.bankChecked > STALE_MS) loadBank();
+});
+if('ResizeObserver' in window){ let raf; new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawChart); }).observe($('chartBox')); }
+
+/* ================= 시작 ================= */
+const cached = store.get('fx.rates', null);
+if(cached && cached.rates && cached.rates.KRW){ state.data = cached; }
+state.bank = normalizeBank(store.get('fx.bank', null));   // 저장본으로 먼저 표시
+groupInput(state.side === 'a' ? inA : inB);
+renderModeUI();
+renderAll();
+renderStatus(state.data ? (isStale() ? 'cached' : 'fresh') : 'loading');
+if(isStale()) refreshRates(false);
+loadBank();
+loadChart();
+})();
+</script>
+</body>
+</html>
