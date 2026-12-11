@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#0e5e6f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1418" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e5e6f'/%3E%3Ctext x='32' y='43' font-size='30' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%82%A9%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="환율계산기">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -58,6 +64,9 @@ a{color:var(--accent)}
 .icon-btn:hover{background:var(--accent-soft)}
 .icon-btn svg{width:16px;height:16px}
 .status[data-state="loading"] .icon-btn svg{animation:spin .9s linear infinite}
+.install-btn{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
+.install-btn svg{width:15px;height:15px}
+.install-btn:hover{filter:brightness(1.08)}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- layout ---------- */
@@ -204,6 +213,9 @@ dialog.picker::backdrop{background:rgba(8,14,18,.45)}
       <small>양방향 환산 · 여러 통화 · 추이</small>
     </div>
   </div>
+  <button class="install-btn" id="installBtn" type="button" hidden title="이 기기에 앱으로 설치">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>앱 설치
+  </button>
   <div class="status" id="status" data-state="loading" role="status">
     <span class="dot" aria-hidden="true"></span>
     <span class="st-text num" id="statusText">환율 불러오는 중…</span>
@@ -998,6 +1010,23 @@ document.addEventListener('visibilitychange', () => {
 if('ResizeObserver' in window){ let raf; new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawChart); }).observe($('chartBox')); }
 
 /* ================= 시작 ================= */
+/* ================= PWA (앱 설치·오프라인) ================= */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+$('installBtn').addEventListener('click', async () => {
+  if(!installEvt) return;
+  installEvt.prompt();
+  const choice = await installEvt.userChoice.catch(() => null);
+  installEvt = null; $('installBtn').hidden = true;
+  if(choice && choice.outcome === 'accepted') toast('환율계산기를 앱으로 설치했습니다');
+});
+window.addEventListener('appinstalled', () => { installEvt = null; $('installBtn').hidden = true; });
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(e => console.warn('[PWA] 서비스 워커 등록 실패', e));
+  });
+}
+
 const cached = store.get('fx.rates', null);
 if(cached && cached.rates && cached.rates.KRW){ state.data = cached; }
 state.bank = normalizeBank(store.get('fx.bank', null));   // 저장본으로 먼저 표시
